@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ZTP Web Tool</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#1a1b2e;color:#e2e8f0;display:flex;flex-direction:column;min-height:100vh}
+.header{background:#222340;padding:0 20px;display:flex;align-items:center;justify-content:space-between;height:56px;flex-shrink:0}
+.header h1{font-size:18px;color:#6366f1;display:flex;align-items:center;gap:8px}
+.header-right{display:flex;align-items:center;gap:16px;font-size:12px}
+.status-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:4px}
+.status-dot.on{background:#10b981;box-shadow:0 0 6px #10b981}
+.status-dot.off{background:#ef4444;box-shadow:0 0 6px #ef4444}
+.ip-info{color:#94a3b8;font-size:11px}
+.ip-info span{background:#2d2f48;padding:2px 8px;border-radius:4px;margin:0 4px}
+.server-info{color:#94a3b8;font-size:11px;border-right:1px solid #444;padding-right:16px;margin-right:0}
+.layout{display:flex;flex:1;overflow:hidden}
+.sidebar{width:200px;background:#222340;padding:12px 0;display:flex;flex-direction:column;gap:2px;flex-shrink:0}
+.sidebar button{background:none;border:none;color:#94a3b8;padding:12px 20px;text-align:left;cursor:pointer;font-size:14px;display:flex;align-items:center;gap:10px;transition:all .2s}
+.sidebar button:hover,.sidebar button.active{background:#6366f1;color:#fff}
+.main{flex:1;padding:24px;overflow-y:auto}
+.card{background:#222340;border-radius:8px;padding:20px;margin-bottom:20px}
+.card h3{font-size:16px;margin-bottom:16px;color:#6366f1;display:flex;align-items:center;gap:8px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.stat{background:#2d2f48;padding:16px;border-radius:8px;text-align:center}
+.stat .num{font-size:28px;font-weight:700}.stat .label{font-size:12px;color:#94a3b8;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:10px 12px;background:#2d2f48;color:#94a3b8;font-weight:500;border-radius:4px 4px 0 0}
+td{padding:8px 12px;border-bottom:1px solid #2d2f48}tr:hover td{background:#2d2f48}
+.btn{background:#6366f1;color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:opacity .2s}
+.btn:hover{opacity:.85}.btn-sm{padding:4px 10px;font-size:12px}.btn-danger{background:#ef4444}.btn-success{background:#10b981}.btn-deploy{background:#f59e0b;color:#1a1b2e;font-weight:600}
+.btn-outline{background:transparent;border:1px solid #6366f1;color:#6366f1}.btn-outline:hover{background:#6366f1;color:#fff}
+.btn-template{background:transparent;border:1px solid #10b981;color:#10b981;font-size:12px;padding:2px 8px;border-radius:4px;cursor:pointer}.btn-template:hover{background:#10b98122}
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:100}
+.modal{background:#222340;border-radius:12px;padding:24px;min-width:440px;max-width:750px;max-height:80vh;overflow-y:auto}
+.modal h3{color:#6366f1;margin-bottom:16px}
+.form-group{margin-bottom:14px}.form-group label{display:block;font-size:12px;color:#94a3b8;margin-bottom:4px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:8px 12px;background:#2d2f48;border:1px solid #444;border-radius:6px;color:#e2e8f0;font-size:13px}
+.form-group textarea{min-height:120px;font-family:monospace}.form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
+.badge{padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600}
+.badge-success{background:#10b98122;color:#10b981}.badge-warning{background:#f59e0b22;color:#f59e0b}.badge-error{background:#ef444422;color:#ef4444}
+.toast{position:fixed;top:16px;right:16px;padding:12px 20px;border-radius:8px;color:#fff;font-size:13px;z-index:200;animation:slideIn .3s}
+.toast-success{background:#10b981}.toast-error{background:#ef4444}.toast-info{background:#6366f1}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+.flex-between{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.config-preview{background:#1a1b2e;border-radius:8px;padding:16px;font-family:monospace;font-size:12px;overflow-x:auto;white-space:pre-wrap;max-height:400px;overflow-y:auto}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.preflight-item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #2d2f48;font-size:12px}
+.preflight-item .icon{width:20px;text-align:center}
+.preflight-summary{padding:12px;border-radius:8px;margin-bottom:12px;font-size:13px;font-weight:600;text-align:center}
+.preflight-ok{background:#10b98122;color:#10b981}.preflight-warn{background:#f59e0b22;color:#f59e0b}.preflight-fail{background:#ef444422;color:#ef4444}
+.deploy-progress{margin-top:12px}.deploy-step{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px}
+.deploy-url-box{background:#1a1b2e;border:1px solid #10b981;border-radius:8px;padding:16px;margin-bottom:20px;text-align:center}
+.deploy-url-box .url{font-size:16px;font-family:monospace;color:#10b981;word-break:break-all;margin:8px 0}
+</style>
+</head><body>
+<div id="app">
+<div class="header">
+  <h1><i class="fas fa-bolt"></i> ZTP Web Tool</h1>
+  <div class="header-right">
+    <div><span class="status-dot" :class="health.http_active?'on':'off'"></span>HTTP {{health.http_active?'🟢 正常':'🔴 异常'}}</div>
+    <div><span class="status-dot" :class="health.static_http_active?'on':'off'"></span>静态HTTP {{health.static_http_active?'🟢 正常':'🔴 未运行'}}</div>
+    <div><span class="status-dot" :class="health.dhcp_active?'on':'off'"></span>DHCP {{health.dhcp_active?'🟢 正常':'🔴 未运行'}}</div>
+    <div class="server-info">ZTP Server v3.2 | 端口 9000 | {{devices.length}} 设备 | {{images.length}} 镜像 | {{configs.length}} 配置</div>
+    <div class="ip-info">IPv4: <span>{{health.ipv4||'N/A'}}</span> IPv6: <span>{{health.ipv6||'N/A'}}</span></div>
+  </div>
+</div>
+<div class="layout">
+<div class="sidebar">
+  <button :class="{active:tab==='dashboard'}" @click="tab='dashboard'"><i class="fas fa-tachometer-alt"></i> 仪表盘</button>
+  <button :class="{active:tab==='devices'}" @click="tab='devices'"><i class="fas fa-server"></i> 设备管理</button>
+  <button :class="{active:tab==='images'}" @click="tab='images'"><i class="fas fa-compact-disc"></i> 镜像管理</button>
+  <button :class="{active:tab==='configs'}" @click="tab='configs'"><i class="fas fa-file-code"></i> 设备配置</button>
+  <button :class="{active:tab==='dhcp'}" @click="tab='dhcp'"><i class="fas fa-network-wired"></i> DHCP 配置</button>
+  <button :class="{active:tab==='roles'}" @click="tab='roles'"><i class="fas fa-users"></i> 角色管理</button>
+  <button :class="{active:tab==='vendors'}" @click="tab='vendors'"><i class="fas fa-building"></i> 厂商管理</button>
+  <button :class="{active:tab==='logs'}" @click="tab='logs'"><i class="fas fa-list-alt"></i> ZTP 日志</button>
+</div>
+<div class="main">
+
+<!-- Dashboard -->
+<div v-show="tab==='dashboard'">
+  <div class="flex-between"><h3 style="margin:0;margin-bottom:16px"><i class="fas fa-tachometer-alt"></i> 系统概览</h3>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-outline" @click="runPreflight" :disabled="preflightRunning">
+        <i class="fas" :class="preflightRunning?'fa-spinner fa-spin':'fa-check-double'"></i> {{preflightRunning?'检查中...':'上线前检查'}}
+      </button>
+      <button class="btn btn-deploy" @click="deployToDisk" :disabled="deploying">
+        <i class="fas" :class="deploying?'fa-spinner fa-spin':'fa-rocket'"></i> {{deploying?'部署中...':'🚀 部署到服务器'}}
+      </button>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div style="color:#10b981">✅</div><div class="num">{{status.active}}</div><div class="label">已激活</div></div>
+    <div class="stat"><div style="color:#6366f1">🔄</div><div class="num">{{status.provisioning}}</div><div class="label">部署中</div></div>
+    <div class="stat"><div style="color:#ef4444">❌</div><div class="num">{{status.error}}</div><div class="label">异常</div></div>
+    <div class="stat"><div style="color:#f59e0b">📊</div><div class="num">{{status.total}}</div><div class="label">总数</div></div>
+  </div>
+
+  <!-- Deploy Progress -->
+  <div class="card" v-if="deployResult">
+    <h3><i class="fas fa-check-circle" style="color:#10b981"></i> 部署结果</h3>
+    <div class="deploy-url-box" v-if="deployResult.ztp_base_url">
+      <div style="font-size:11px;color:#94a3b8;margin-bottom:4px">📡 交换机 DHCP Option 67 指向:</div>
+      <div class="url">{{deployResult.ztp_base_url}}/ztp/NH-4010/{serial}.json</div>
+    </div>
+    <div class="deploy-progress">
+      <div v-for="r in deployResult.results" class="deploy-step">
+        <span>{{r.status==='ok'?'✅':r.status==='warn'?'⚠️':'❌'}}</span>
+        <b>{{r.step}}</b>
+        <span style="color:#94a3b8">{{r.detail}}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deploy Status (existing files) -->
+  <div class="card" v-if="deployStatus">
+    <h3><i class="fas fa-folder-tree"></i> 磁盘部署状态 <span style="font-size:11px;color:#94a3b8;font-weight:normal">({{deployStatus.serve_root}})</span></h3>
+    <div class="flex-between" style="margin-bottom:8px">
+      <span>静态HTTP: <span :class="deployStatus.static_http_active?'badge badge-success':'badge badge-error'">{{deployStatus.static_http_active?'运行中':'停止'}}</span></span>
+      <span>DHCP: <span :class="deployStatus.dhcp_active?'badge badge-success':'badge badge-error'">{{deployStatus.dhcp_active?'运行中':'停止'}}</span></span>
+      <span>dhcpd.conf: <span :class="deployStatus.dhcp_conf_exists?'badge badge-success':'badge badge-warning'">{{deployStatus.dhcp_conf_exists?'已部署':'未部署'}}</span></span>
+    </div>
+    <table><thead><tr><th>设备</th><th>ZTP JSON</th><th>config_db.json</th><th>ZTP URL</th></tr></thead>
+    <tbody><tr v-for="d in deployStatus.devices">
+      <td>{{d.notes||d.serial}}</td>
+      <td><span :class="'badge '+(d.ztp_json.exists?'badge-success':'badge-warning')">{{d.ztp_json.exists?'✓ '+(d.ztp_json.size/1024).toFixed(1)+'KB':'✗ 未部署'}}</span></td>
+      <td><span :class="'badge '+(d.config_db.exists?'badge-success':'badge-warning')">{{d.config_db.exists?'✓ '+(d.config_db.size/1024).toFixed(1)+'KB':'✗ 未部署'}}</span></td>
+      <td style="font-size:10px;font-family:monospace;max-width:220px;overflow:hidden;text-overflow:ellipsis">{{d.ztp_json.exists?d.ztp_json.path.split('/var/www/ztp')[1]:'-'}}</td>
+    </tr></tbody></table>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button class="btn btn-sm btn-outline" @click="loadDeployStatus">🔄 刷新状态</button>
+      <button class="btn btn-sm btn-outline" @click="manageStaticHttp('start')" v-if="!deployStatus.static_http_active">▶️ 启动静态HTTP</button>
+      <button class="btn btn-sm btn-danger" @click="manageStaticHttp('stop')" v-if="deployStatus.static_http_active">⏹️ 停止静态HTTP</button>
+    </div>
+  </div>
+
+  <!-- Pre-flight -->
+  <div class="card" v-if="preflight">
+    <h3><i class="fas fa-clipboard-check"></i> 上线前检查</h3>
+    <div :class="'preflight-summary preflight-'+(preflight.summary.ready?'ok':preflight.summary.failed>0?'fail':'warn')">
+      {{preflight.summary.ready?'✅ 全部通过':preflight.summary.failed>0?'❌ '+preflight.summary.failed+' 项失败':'⚠️ '+preflight.summary.warned+' 项警告'}}
+      (通过 {{preflight.summary.passed}}/{{preflight.summary.total}})
+    </div>
+    <div v-for="c in preflight.checks" class="preflight-item">
+      <span class="icon">{{c.status==='pass'?'✅':c.status==='fail'?'❌':'⚠️'}}</span>
+      <span style="flex:1"><b>{{c.item}}</b></span>
+      <span style="color:#94a3b8;font-size:11px;max-width:350px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{c.detail}}</span>
+    </div>
+  </div>
+  <div class="card">
+    <h3><i class="fas fa-history"></i> 最近 ZTP 日志</h3>
+    <table><thead><tr><th>时间</th><th>设备</th><th>事件</th><th>状态</th><th>详情</th></tr></thead>
+    <tbody><tr v-for="l in logs.slice(0,10)"><td>{{l.created_at}}</td><td>{{l.device_name||'-'}}</td><td>{{l.event}}</td>
+    <td><span :class="'badge badge-'+(l.status==='success'?'success':'error')">{{l.status}}</span></td><td>{{l.details}}</td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- Devices -->
+<div v-show="tab==='devices'">
+  <div class="flex-between"><h3 style="margin:0"><i class="fas fa-server"></i> 设备列表</h3><button class="btn" @click="openDevice()">+ 添加设备</button></div>
+  <div class="card" style="padding:0"><table>
+    <thead><tr><th>备注</th><th>MAC/序列号</th><th>角色</th><th>管理IP</th><th>位置</th><th>状态</th><th>操作</th></tr></thead>
+    <tbody><tr v-for="d in devices"><td>{{d.notes}}</td><td style="font-size:11px;font-family:monospace">{{d.mac_address||d.serial_number||'-'}}</td><td>{{d.role}}</td><td style="font-size:11px">{{d.mgmt_ip||'-'}}</td><td style="font-size:11px">{{d.location||'-'}}</td>
+    <td><span :class="'badge badge-'+(d.status==='active'?'success':d.status==='error'?'error':'warning')">{{d.status==='active'?'已激活':d.status==='error'?'异常':'待处理'}}</span></td>
+    <td>
+      <button class="btn btn-sm btn-outline" @click="openDevice(d)">✏️</button>
+      <button class="btn btn-sm btn-outline" @click="viewZtpConfig(d.id)">📋 ZTP</button>
+      <button class="btn btn-sm btn-success" @click="deploy(d.id)">🚀</button>
+      <button class="btn btn-sm btn-danger" @click="delDevice(d.id)">🗑️</button>
+    </td></tr></tbody></table></div>
+</div>
+
+<!-- Images (unchanged) -->
+<div v-show="tab==='images'">
+  <div class="flex-between"><h3 style="margin:0"><i class="fas fa-compact-disc"></i> 镜像列表</h3><button class="btn" @click="openImage()">+ 添加镜像</button></div>
+  <div class="card" style="padding:0"><table>
+    <thead><tr><th>名称</th><th>版本</th><th>厂商</th><th>路径</th><th>校验和</th><th>状态</th><th>操作</th></tr></thead>
+    <tbody><tr v-for="i in images"><td>{{i.name}}</td><td>{{i.version}}</td><td>{{i.vendor}}</td><td style="font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{i.file_path||'-'}}</td><td style="font-size:10px;font-family:monospace">{{i.checksum||'-'}}</td>
+    <td><span :class="'badge '+(i.active?'badge-success':'badge-warning')">{{i.active?'启用':'禁用'}}</span></td>
+    <td><button class="btn btn-sm btn-outline" @click="openImage(i)">✏️</button><button class="btn btn-sm btn-danger" @click="delImage(i.id)">🗑️</button></td></tr></tbody></table></div>
+</div>
+
+<!-- Configs -->
+<div v-show="tab==='configs'">
+  <div class="flex-between"><h3 style="margin:0"><i class="fas fa-file-code"></i> 设备配置列表</h3><button class="btn" @click="openConfig()">+ 添加配置</button></div>
+  <div class="card" style="padding:0"><table>
+    <thead><tr><th>名称</th><th>角色</th><th>描述</th><th>状态</th><th>操作</th></tr></thead>
+    <tbody><tr v-for="c in configs"><td>{{c.name}}</td><td>{{c.role}}</td><td>{{c.description||'-'}}</td>
+    <td><span :class="'badge '+(c.active?'badge-success':'badge-warning')">{{c.active?'启用':'禁用'}}</span></td>
+    <td><button class="btn btn-sm btn-outline" @click="openConfig(c)">✏️</button><button class="btn btn-sm btn-outline" @click="viewConfig(c)">👁️</button><button class="btn btn-sm btn-danger" @click="delConfig(c.id)">🗑️</button></td></tr></tbody></table></div>
+</div>
+
+<!-- DHCP Config (unchanged) -->
+<div v-show="tab==='dhcp'">
+  <div class="card">
+    <h3><i class="fas fa-sliders-h"></i> DHCP 服务配置</h3>
+    <div class="form-row">
+      <div class="form-group"><label>子网 (subnet)</label><input v-model="dhcp.subnet"></div>
+      <div class="form-group"><label>掩码 (netmask)</label><input v-model="dhcp.netmask"></div>
+      <div class="form-group"><label>地址池起始</label><input v-model="dhcp.range_start"></div>
+      <div class="form-group"><label>地址池结束</label><input v-model="dhcp.range_end"></div>
+      <div class="form-group"><label>网关 (routers)</label><input v-model="dhcp.router"></div>
+      <div class="form-group"><label>next-server (TFTP/HTTP)</label><input v-model="dhcp.next_server"></div>
+      <div class="form-group"><label>广播地址</label><input v-model="dhcp.broadcast"></div>
+      <div class="form-group"><label>DNS</label><input v-model="dhcp.dns"></div>
+      <div class="form-group"><label>域名</label><input v-model="dhcp.domain"></div>
+      <div class="form-group"><label>ZTP HTTP 端口</label><input v-model="dhcp.ztp_port"></div>
+      <div class="form-group"><label>默认租约 (s)</label><input v-model="dhcp.default_lease"></div>
+      <div class="form-group"><label>最大租约 (s)</label><input v-model="dhcp.max_lease"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>DHCP 监听接口 (INTERFACESv4)</label><input v-model="dhcp.dhcp_interface" placeholder="ens3"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-outline" @click="genDhcpdConf">📄 预览 dhcpd.conf</button>
+      <button class="btn" @click="saveDhcp">💾 保存配置</button>
+    </div>
+  </div>
+  <div class="card" v-if="dhcpdPreview">
+    <h3><i class="fas fa-file-alt"></i> dhcpd.conf 预览</h3>
+    <pre class="config-preview">{{dhcpdPreview}}</pre>
+  </div>
+  <div class="card">
+    <div class="flex-between"><h3 style="margin:0"><i class="fas fa-address-book"></i> DHCP Reservations</h3><button class="btn" @click="openReservation()">+ 添加</button></div>
+    <table><thead><tr><th>MAC</th><th>DUID</th><th>IP</th><th>主机名</th><th>ZTP URL</th><th>操作</th></tr></thead>
+    <tbody><tr v-for="r in reservations"><td style="font-size:11px;font-family:monospace">{{r.mac_address||'-'}}</td><td style="font-size:10px;font-family:monospace">{{(r.duid||'').substring(0,30)||'-'}}</td><td>{{r.ip_address}}</td><td>{{r.hostname}}</td><td style="font-size:10px;max-width:200px;overflow:hidden;text-overflow:ellipsis">{{r.ztp_url||'default'}}</td>
+    <td><button class="btn btn-sm btn-outline" @click="openReservation(r)">✏️</button><button class="btn btn-sm btn-danger" @click="delReservation(r.id)">🗑️</button></td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- Roles / Vendors / Logs (unchanged) -->
+<div v-show="tab==='roles'">
+  <div class="flex-between"><h3 style="margin:0"><i class="fas fa-users"></i> 角色管理</h3><button class="btn" @click="openRole()">+ 添加</button></div>
+  <div class="card" style="padding:0"><table><thead><tr><th>名称</th><th>描述</th><th>操作</th></tr></thead>
+  <tbody><tr v-for="r in roles"><td>{{r.name}}</td><td>{{r.description}}</td><td><button class="btn btn-sm btn-outline" @click="openRole(r)">✏️</button><button class="btn btn-sm btn-danger" @click="delRole(r.id)">🗑️</button></td></tr></tbody></table></div>
+</div>
+<div v-show="tab==='vendors'">
+  <div class="flex-between"><h3 style="margin:0"><i class="fas fa-building"></i> 厂商管理</h3><button class="btn" @click="openVendor()">+ 添加</button></div>
+  <div class="card" style="padding:0"><table><thead><tr><th>名称</th><th>操作</th></tr></thead>
+  <tbody><tr v-for="v in vendors"><td>{{v.name}}</td><td><button class="btn btn-sm btn-outline" @click="openVendor(v)">✏️</button><button class="btn btn-sm btn-danger" @click="delVendor(v.id)">🗑️</button></td></tr></tbody></table></div>
+</div>
+<div v-show="tab==='logs'">
+  <div class="flex-between"><h3 style="margin:0"><i class="fas fa-list-alt"></i> ZTP 部署日志</h3><button class="btn" @click="loadLogs">🔄 刷新</button></div>
+  <div class="card" style="padding:0"><table><thead><tr><th>时间</th><th>设备</th><th>事件</th><th>状态</th><th>详情</th></tr></thead>
+  <tbody><tr v-for="l in logs"><td>{{l.created_at}}</td><td>{{l.device_name||'-'}}</td><td>{{l.event}}</td><td><span :class="'badge badge-'+(l.status==='success'?'success':'error')">{{l.status}}</span></td><td>{{l.details}}</td></tr></tbody></table></div>
+</div>
+
+</div></div>
+
+<!-- Device Modal (added: mgmt_ip, mgmt_prefix, location, snmp_location) -->
+<div class="modal-overlay" v-if="m.device" @click.self="m.device=null"><div class="modal">
+  <h3>{{m.editing?'编辑设备':'添加设备'}}</h3>
+  <div class="form-group"><label>MAC 地址 / 序列号（二选一）</label><input v-model="m.device.mac_address" placeholder="MAC"><input v-model="m.device.serial_number" placeholder="序列号" style="margin-top:4px"></div>
+  <div class="form-group"><label>备注（主机名）</label><input v-model="m.device.notes"></div>
+  <div class="form-row">
+    <div class="form-group"><label>角色</label><select v-model="m.device.role"><option v-for="r in roles" :value="r.name">{{r.name}}</option></select></div>
+    <div class="form-group"><label>管理 IP</label><input v-model="m.device.mgmt_ip" placeholder="192.168.100.x"></div>
+  </div>
+  <div class="form-row">
+    <div class="form-group"><label>管理前缀 (mgmt_prefix)</label><input v-model="m.device.mgmt_prefix" type="number" placeholder="24"></div>
+    <div class="form-group"><label>机架位置 (location)</label><input v-model="m.device.location" placeholder="Rack-A01"></div>
+  </div>
+  <div class="form-row">
+    <div class="form-group"><label>镜像</label><select v-model="m.device.image_id"><option :value="null">-</option><option v-for="i in images" :value="i.id">{{i.name}} {{i.version}}</option></select></div>
+    <div class="form-group"><label>设备配置</label><select v-model="m.device.config_id"><option :value="null">-</option><option v-for="c in configs" :value="c.id">{{c.name}}</option></select></div>
+  </div>
+  <div class="form-group"><label>SNMP Location（每设备覆盖）</label><input v-model="m.device.snmp_location" placeholder="DataCenter-Rack01"></div>
+  <div class="form-actions"><button class="btn btn-outline" @click="m.device=null">取消</button><button class="btn" @click="saveDevice">保存</button></div>
+</div></div>
+
+<!-- Image Modal (unchanged) -->
+<div class="modal-overlay" v-if="m.image" @click.self="m.image=null"><div class="modal">
+  <h3>{{m.editing?'编辑镜像':'添加镜像'}}</h3>
+  <div class="form-group"><label>名称</label><input v-model="m.image.name"></div>
+  <div class="form-group"><label>版本</label><input v-model="m.image.version"></div>
+  <div class="form-group"><label>厂商</label><select v-model="m.image.vendor"><option v-for="v in vendors" :value="v.name">{{v.name}}</option></select></div>
+  <div class="form-group"><label>来源</label><div class="radio-group"><label><input type="radio" v-model="m.imgSrc" value="upload"> 上传</label><label><input type="radio" v-model="m.imgSrc" value="path"> 指定路径</label></div></div>
+  <div class="form-group" v-if="m.imgSrc==='upload'"><label>文件</label><input type="file" id="imgFile" accept=".bin,.img,.iso"></div>
+  <div class="form-group" v-if="m.imgSrc==='path'"><label>路径</label><input v-model="m.image.file_path"></div>
+  <div class="form-actions"><button class="btn btn-outline" @click="m.image=null">取消</button><button class="btn" @click="saveImage">{{m.editing?'更新':'添加'}}</button></div>
+</div></div>
+
+<!-- Config Modal -->
+<div class="modal-overlay" v-if="m.config" @click.self="m.config=null"><div class="modal">
+  <h3>{{m.editing?'编辑配置':'添加配置'}}
+    <button class="btn-template" @click="loadTemplate" style="margin-left:12px">📋 加载 §7.2 模板</button>
+  </h3>
+  <div class="form-group"><label>名称</label><input v-model="m.config.name"></div>
+  <div class="form-group"><label>角色</label><select v-model="m.config.role"><option v-for="r in roles" :value="r.name">{{r.name}}</option></select></div>
+  <div class="form-group"><label>描述</label><input v-model="m.config.description"></div>
+  <div class="form-group"><label>JSON (支持 {{变量}})</label><textarea v-model="m.config.content" style="min-height:200px"></textarea></div>
+  <div class="form-actions"><button class="btn btn-outline" @click="m.config=null">取消</button><button class="btn" @click="saveConfig">保存</button></div>
+</div></div>
+
+<!-- Role/Vendor/Reservation Modals (unchanged) -->
+<div class="modal-overlay" v-if="m.role!=null" @click.self="m.role=null"><div class="modal">
+  <h3>{{m.editing?'编辑':'添加'}}角色</h3>
+  <div class="form-group"><label>名称</label><input v-model="m.role.name"></div><div class="form-group"><label>描述</label><input v-model="m.role.description"></div>
+  <div class="form-actions"><button class="btn btn-outline" @click="m.role=null">取消</button><button class="btn" @click="saveRole">保存</button></div>
+</div></div>
+<div class="modal-overlay" v-if="m.vendor!=null" @click.self="m.vendor=null"><div class="modal">
+  <h3>{{m.editing?'编辑':'添加'}}厂商</h3>
+  <div class="form-group"><label>名称</label><input v-model="m.vendor.name"></div>
+  <div class="form-actions"><button class="btn btn-outline" @click="m.vendor=null">取消</button><button class="btn" @click="saveVendor">保存</button></div>
+</div></div>
+<div class="modal-overlay" v-if="m.reservation!=null" @click.self="m.reservation=null"><div class="modal">
+  <h3>{{m.editing?'编辑':'添加'}} Reservation</h3>
+  <div class="form-group"><label>MAC 地址</label><input v-model="m.reservation.mac_address" placeholder="AA:BB:CC:DD:EE:FF"></div>
+  <div class="form-group"><label>DUID (DHCPv6)</label><input v-model="m.reservation.duid" placeholder="00:01:00:01:..."></div>
+  <div class="form-group"><label>IP 地址</label><input v-model="m.reservation.ip_address" required></div>
+  <div class="form-group"><label>主机名</label><input v-model="m.reservation.hostname" required></div>
+  <div class="form-group"><label>ZTP URL (留空=默认)</label><input v-model="m.reservation.ztp_url"></div>
+  <div class="form-actions"><button class="btn btn-outline" @click="m.reservation=null">取消</button><button class="btn" @click="saveReservation">保存</button></div>
+</div></div>
+
+<!-- ZTP Config Preview -->
+<div class="modal-overlay" v-if="m.ztpConfig" @click.self="m.ztpConfig=null"><div class="modal" style="max-width:700px">
+  <h3>📋 ZTP 配置预览</h3>
+  <pre class="config-preview">{{JSON.stringify(m.ztpConfig,null,2)}}</pre>
+  <div class="form-actions"><button class="btn btn-outline" @click="m.ztpConfig=null">关闭</button><button class="btn" @click="copyZtpConfig">📋 复制</button></div>
+</div></div>
+
+</div>
+
+<script>
+const {createApp,ref,reactive,onMounted} = Vue;
+createApp({setup(){
+  const A='/api';const tab=ref('dashboard');
+  const health=ref({http_active:false,dhcp_active:false,static_http_active:false,ipv4:'...',ipv6:'...'});
+  const status=ref({active:0,provisioning:0,error:0,total:0});
+  const devices=ref([]),images=ref([]),configs=ref([]),logs=ref([]),roles=ref([]),vendors=ref([]),reservations=ref([]);
+  const dhcp=ref({subnet:'',netmask:'',range_start:'',range_end:'',router:'',next_server:'',broadcast:'',dns:'',domain:'',ztp_port:'9777',default_lease:'600',max_lease:'7200',dhcp_interface:'ens3'});
+  const dhcpdPreview=ref('');
+  const preflight=ref(null);const preflightRunning=ref(false);
+  const deploying=ref(false);const deployResult=ref(null);const deployStatus=ref(null);
+  const m=reactive({device:null,image:null,config:null,role:null,vendor:null,reservation:null,ztpConfig:null,editing:false,imgSrc:'upload'});
+
+  function toast(msg,type='info'){const t=document.createElement('div');t.className='toast toast-'+type;t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3000)}
+  async function api(url,opts={}){
+    const r=await fetch(A+url,{headers:{'Content-Type':'application/json'},...opts});
+    if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||'Error')}
+    return r.json()
+  }
+
+  async function loadAll(){
+    try{
+      const[h,s,d,i,c,l,r,v,dc,rs]=await Promise.all([
+        api('/health'),api('/ztp/status'),api('/devices'),api('/images'),api('/configs'),api('/ztp/logs?limit=100'),
+        api('/roles'),api('/vendors'),api('/dhcp/config'),api('/dhcp/reservations')
+      ]);
+      health.value=h;status.value=s;devices.value=d;images.value=i;configs.value=c;logs.value=l;roles.value=r;vendors.value=v;reservations.value=rs;
+      Object.assign(dhcp.value,dc);
+    }catch(e){toast('加载失败: '+e.message,'error')}
+  }
+  async function loadLogs(){try{logs.value=await api('/ztp/logs?limit=100')}catch(e){}}
+
+  // Deploy to disk
+  async function deployToDisk(){
+    if(!confirm('将把所有设备配置写入磁盘文件并启动静态HTTP服务(端口9777)，确认？'))return;
+    deploying.value=true; deployResult.value=null;
+    try{deployResult.value=await api('/ztp/deploy-to-disk',{method:'POST'});toast('部署完成！','success');loadDeployStatus();loadAll()}
+    catch(e){toast('部署失败: '+e.message,'error')}
+    deploying.value=false
+  }
+  async function loadDeployStatus(){try{deployStatus.value=await api('/ztp/deploy-status')}catch(e){}}
+  async function manageStaticHttp(action){
+    try{await api('/ztp/static-http/'+action,{method:'POST'});toast('静态HTTP '+action,'success');loadDeployStatus();loadAll()}
+    catch(e){toast('操作失败: '+e.message,'error')}
+  }
+
+  // Pre-flight
+  async function runPreflight(){
+    preflightRunning.value=true;preflight.value=null;
+    try{preflight.value=await api('/ztp/preflight')}catch(e){toast('检查失败: '+e.message,'error')}
+    preflightRunning.value=false
+  }
+
+  // Devices
+  function openDevice(d){m.editing=!!d;m.device=d?{...d}:{mac_address:'',serial_number:'',notes:'',role:'leaf',image_id:null,config_id:null,snmp_location:'DataCenter',mgmt_ip:'',mgmt_prefix:24,location:''}}
+  async function saveDevice(){
+    if(!m.device.mac_address&&!m.device.serial_number){toast('MAC和序列号至少填一个','error');return}
+    try{
+      const p={...m.device};['mac_address','serial_number'].forEach(k=>{if(!p[k])p[k]=null});
+      if(m.editing) await api('/devices/'+m.device.id,{method:'PUT',body:JSON.stringify(p)});
+      else await api('/devices',{method:'POST',body:JSON.stringify(p)});
+      m.device=null;loadAll();toast('已保存','success')
+    }catch(e){toast(e.message,'error')}
+  }
+  async function delDevice(id){if(!confirm('确认删除?'))return;try{await api('/devices/'+id,{method:'DELETE'});loadAll()}catch(e){toast(e.message,'error')}}
+  async function deploy(id){try{await api('/ztp/'+id+'/deploy',{method:'POST'});loadAll();toast('部署成功','success')}catch(e){toast(e.message,'error')}}
+  async function viewZtpConfig(id){try{m.ztpConfig=await api('/ztp/'+id+'/config')}catch(e){toast(e.message,'error')}}
+  function copyZtpConfig(){navigator.clipboard.writeText(JSON.stringify(m.ztpConfig,null,2));toast('已复制','success')}
+
+  // Images
+  function openImage(i){m.editing=!!i;m.image=i?{...i}:{name:'',version:'',vendor:'Broadcom',file_path:''};m.imgSrc='upload'}
+  async function saveImage(){
+    try{
+      if(m.imgSrc==='upload'&&!m.editing){
+        const fd=new FormData();fd.append('name',m.image.name);fd.append('version',m.image.version);fd.append('vendor',m.image.vendor);
+        const f=document.getElementById('imgFile');
+        if(f.files[0]) fd.append('file',f.files[0]);
+        await fetch(A+'/images/upload',{method:'POST',body:fd});
+      }else{
+        if(m.editing) await api('/images/'+m.image.id,{method:'PUT',body:JSON.stringify(m.image)});
+        else await api('/images',{method:'POST',body:JSON.stringify(m.image)});
+      }
+      m.image=null;loadAll();toast('已保存','success')
+    }catch(e){toast(e.message,'error')}
+  }
+  async function delImage(id){if(!confirm('确认删除?'))return;try{await api('/images/'+id,{method:'DELETE'});loadAll()}catch(e){toast(e.message,'error')}}
+
+  // Configs
+  function openConfig(c){m.editing=!!c;m.config=c?{...c}:{name:'',role:'leaf',content:'{}',description:'',active:true}}
+  function viewConfig(c){m.ztpConfig=c.content?JSON.parse(c.content):{}}
+  async function loadTemplate(){try{const t=await api('/configs/template');m.config.content=JSON.stringify(t.template,null,2);toast('已加载模板','success')}catch(e){toast('加载模板失败','error')}}
+  async function saveConfig(){
+    try{
+      if(m.editing) await api('/configs/'+m.config.id,{method:'PUT',body:JSON.stringify(m.config)});
+      else await api('/configs',{method:'POST',body:JSON.stringify(m.config)});
+      m.config=null;loadAll();toast('已保存','success')
+    }catch(e){toast(e.message,'error')}
+  }
+  async function delConfig(id){if(!confirm('确认删除?'))return;try{await api('/configs/'+id,{method:'DELETE'});loadAll()}catch(e){toast(e.message,'error')}}
+
+  // DHCP
+  async function saveDhcp(){try{await api('/dhcp/config',{method:'PUT',body:JSON.stringify(dhcp.value)});toast('已保存','success')}catch(e){toast(e.message,'error')}}
+  async function genDhcpdConf(){try{const r=await api('/dhcp/generate');dhcpdPreview.value=r.dhcpd_conf}catch(e){toast(e.message,'error')}}
+  function openReservation(r){m.editing=!!r;m.reservation=r?{...r}:{mac_address:'',duid:'',ip_address:'',hostname:'',ztp_url:''}}
+  async function saveReservation(){
+    try{
+      if(m.editing) await api('/dhcp/reservations/'+m.reservation.id,{method:'PUT',body:JSON.stringify(m.reservation)});
+      else await api('/dhcp/reservations',{method:'POST',body:JSON.stringify(m.reservation)});
+      m.reservation=null;loadAll();toast('已保存','success')
+    }catch(e){toast(e.message,'error')}
+  }
+  async function delReservation(id){if(!confirm('确认删除?'))return;try{await api('/dhcp/reservations/'+id,{method:'DELETE'});loadAll()}catch(e){toast(e.message,'error')}}
+
+  // Roles/Vendors
+  function openRole(r){m.editing=!!r;m.role=r?{...r}:{name:'',description:''}}
+  async function saveRole(){try{if(m.editing)await api('/roles/'+m.role.id,{method:'PUT',body:JSON.stringify(m.role)});else await api('/roles',{method:'POST',body:JSON.stringify(m.role)});m.role=null;loadAll()}catch(e){toast(e.message,'error')}}
+  async function delRole(id){if(!confirm('确认删除?'))return;try{await api('/roles/'+id,{method:'DELETE'});loadAll()}catch(e){toast(e.message,'error')}}
+  function openVendor(v){m.editing=!!v;m.vendor=v?{...v}:{name:''}}
+  async function saveVendor(){try{if(m.editing)await api('/vendors/'+m.vendor.id,{method:'PUT',body:JSON.stringify(m.vendor)});else await api('/vendors',{method:'POST',body:JSON.stringify(m.vendor)});m.vendor=null;loadAll()}catch(e){toast(e.message,'error')}}
+  async function delVendor(id){if(!confirm('确认删除?'))return;try{await api('/vendors/'+id,{method:'DELETE'});loadAll()}catch(e){toast(e.message,'error')}}
+
+  onMounted(()=>{loadAll().then(()=>{loadDeployStatus()});setInterval(loadLogs,15000)});
+  return{tab,health,status,devices,images,configs,logs,roles,vendors,reservations,dhcp,dhcpdPreview,preflight,preflightRunning,deploying,deployResult,deployStatus,m,
+    loadAll,loadLogs,openDevice,saveDevice,delDevice,deploy,viewZtpConfig,copyZtpConfig,
+    openImage,saveImage,delImage,openConfig,viewConfig,loadTemplate,saveConfig,delConfig,
+    saveDhcp,genDhcpdConf,openReservation,saveReservation,delReservation,
+    openRole,saveRole,delRole,openVendor,saveVendor,delVendor,runPreflight,
+    deployToDisk,loadDeployStatus,manageStaticHttp}
+}}).mount('#app');
+</script>
+</body></html>

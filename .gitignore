@@ -1,0 +1,7 @@
+*.db
+*.pyc
+__pycache__/
+data/
+*.bak*
+*.tmp
+.env
